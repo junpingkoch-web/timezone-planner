@@ -67,29 +67,42 @@ const state = {
 };
 
 function loadState() {
+  let siteLang = null;
+  try {
+    const sl = localStorage.getItem("siteLang");
+    if (sl === "en" || sl === "de" || sl === "zh") siteLang = sl;
+  } catch (e) {}
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const nav = (navigator.language || "en").toLowerCase();
-      if (nav.indexOf("zh") === 0) state.lang = "zh";
-      else if (nav.indexOf("de") === 0) state.lang = "de";
+      if (siteLang) {
+        state.lang = siteLang;
+      } else {
+        const nav = (navigator.language || "en").toLowerCase();
+        if (nav.indexOf("zh") === 0) state.lang = "zh";
+        else if (nav.indexOf("de") === 0) state.lang = "de";
+      }
       return;
     }
     const saved = JSON.parse(raw);
     if (Array.isArray(saved.cityIds) && saved.cityIds.length) {
       state.cityIds = saved.cityIds.filter((id) => CITY_DB.some((c) => c.id === id));
     }
-    if (saved.lang === "en" || saved.lang === "de" || saved.lang === "zh") state.lang = saved.lang;
+    if (siteLang) state.lang = siteLang;
+    else if (saved.lang === "en" || saved.lang === "de" || saved.lang === "zh") state.lang = saved.lang;
   } catch (e) {
-    // ignore corrupt storage
+    if (siteLang) state.lang = siteLang;
   }
 }
 
 function saveState() {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ cityIds: state.cityIds, lang: state.lang })
-  );
+  try {
+    localStorage.setItem("siteLang", state.lang);
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ cityIds: state.cityIds, lang: state.lang })
+    );
+  } catch (e) {}
 }
 
 function cityById(id) {
@@ -465,6 +478,24 @@ document.querySelectorAll(".lang-switch .lang-btn").forEach((btn) => {
     render();
   });
 });
+
+(function initThemeToggle() {
+  const toggle = document.getElementById("theme-toggle");
+  if (!toggle) return;
+  function isDark() {
+    const attr = document.documentElement.getAttribute("data-theme");
+    if (attr === "dark") return true;
+    if (attr === "light") return false;
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  toggle.setAttribute("aria-pressed", isDark() ? "true" : "false");
+  toggle.addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("siteTheme", next); } catch (e) {}
+    toggle.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
+  });
+})();
 
 // ---------- Init ----------
 
